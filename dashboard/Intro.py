@@ -11,6 +11,7 @@ sys.path.insert(0, str(_ROOT))
 sys.path.insert(0, str(_DASH))
 
 from nacional_db import get_connection
+from i18n import set_lang, t
 
 st.set_page_config(
     page_title="Nacional Argentino de Premodern 2026",
@@ -18,10 +19,11 @@ st.set_page_config(
     layout="wide",
 )
 
+set_lang()
 conn = get_connection()
 
 st.title("🏆 Nacional Argentino de Premodern 2026")
-st.caption("Buenos Aires · 21 de noviembre de 2026 · Magic Lair")
+st.caption(t("intro_subtitle"))
 
 n_players = conn.execute("SELECT COUNT(*) FROM decks").fetchone()[0]
 n_archetypes = conn.execute("SELECT COUNT(DISTINCT archetype) FROM decks WHERE archetype != 'Unknown'").fetchone()[0]
@@ -30,9 +32,9 @@ n_with_lists = conn.execute(
 ).fetchone()[0]
 
 col1, col2, col3 = st.columns(3)
-col1.metric("Jugadores", n_players)
-col2.metric("Arquetipos distintos", n_archetypes)
-col3.metric("Mazos con lista", n_with_lists)
+col1.metric(t("players"), n_players)
+col2.metric(t("distinct_archetypes"), n_archetypes)
+col3.metric(t("decks_with_list"), n_with_lists)
 
 st.divider()
 
@@ -84,9 +86,8 @@ def load_archetype_summary():
 
 arch_df = load_archetype_summary()
 if not arch_df.empty and arch_df["mejor_pos"].notna().any():
-    st.subheader("Arquetipos: Popularidad vs Éxito")
+    st.subheader(t("pop_vs_success"))
     plot_df = arch_df[arch_df["mejor_pos"].notna()].copy()
-    # Solo mostrar etiqueta de texto para arquetipos con 3+ mazos
     plot_df["label"] = plot_df.apply(
         lambda r: r["archetype"] if r["mazos"] >= 3 else "", axis=1
     )
@@ -106,9 +107,9 @@ if not arch_df.empty and arch_df["mejor_pos"].notna().any():
             "top16": True,
         },
         labels={
-            "mazos": "Mazos en el torneo",
-            "mejor_pos": "Mejor posición alcanzada",
-            "pos_promedio": "Pos. promedio",
+            "mazos": t("decks_played"),
+            "mejor_pos": t("best_pos_reached"),
+            "pos_promedio": t("avg_pos"),
             "top8": "Top 8",
             "top16": "Top 16",
         },
@@ -116,8 +117,8 @@ if not arch_df.empty and arch_df["mejor_pos"].notna().any():
         color="mazos",
         color_continuous_scale="RdBu_r",
     )
-    fig.update_yaxes(autorange="reversed", title="Mejor posición (↑ = mejor)")
-    fig.update_xaxes(title="Mazos jugados (popularidad)")
+    fig.update_yaxes(autorange="reversed", title=t("pos_up_better"))
+    fig.update_xaxes(title=t("decks_played"))
     fig.update_traces(textposition="top center", textfont_size=10)
     fig.update_layout(
         showlegend=False,
@@ -126,25 +127,30 @@ if not arch_df.empty and arch_df["mejor_pos"].notna().any():
         margin=dict(t=10, b=10),
     )
     st.plotly_chart(fig, use_container_width=True)
-    st.caption("Eje Y invertido: más arriba = mejor resultado. Tamaño de burbuja proporcional a la cantidad de mazos.")
+    st.caption(t("bubble_caption"))
 
 st.divider()
 
-st.subheader("Ranking final")
-show_all = st.toggle("Ver todos los jugadores", value=False)
+st.subheader(t("final_ranking"))
+show_all = st.toggle(t("see_all_players"), value=False)
 rankings = load_rankings()
 table_source = rankings if show_all else rankings.head(16)
 
 display = table_source.copy()
 display["jugador"] = display["jugador"].str.title()
 display = display.rename(columns={
-    "ranking": "Pos.", "jugador": "Jugador", "mazo": "Arquetipo",
-    "puntos": "Pts", "pct_vpo": "%VPO", "pct_jg": "%JG", "pct_jgo": "%JGO",
+    "ranking": t("position"), "jugador": t("player"), "mazo": t("archetype"),
+    "puntos": t("points"), "pct_vpo": "%VPO", "pct_jg": "%JG", "pct_jgo": "%JGO",
 })
 
-st.caption("Haz clic en una fila para ver el mazo completo.")
+pos_col = t("position")
+player_col = t("player")
+arch_col = t("archetype")
+pts_col = t("points")
+
+st.caption(t("click_row"))
 event = st.dataframe(
-    display[["Pos.", "Jugador", "Arquetipo", "Pts", "%VPO", "%JG", "%JGO"]],
+    display[[pos_col, player_col, arch_col, pts_col, "%VPO", "%JG", "%JGO"]],
     use_container_width=True,
     hide_index=True,
     on_select="rerun",
@@ -155,11 +161,11 @@ selected_rows = event.selection.rows if event and event.selection else []
 
 if selected_rows:
     row = table_source.iloc[selected_rows[0]]
-    pos_label = f"#{int(row['ranking'])}" if pd.notna(row["ranking"]) else "Sin posición"
+    pos_label = f"#{int(row['ranking'])}" if pd.notna(row["ranking"]) else t("no_position")
     st.subheader(f"{pos_label} — {str(row['jugador']).title()} ({row['mazo']})")
 
     if not row["tiene_lista"]:
-        st.info("No hay lista disponible para este jugador.")
+        st.info(t("no_list"))
     else:
         decklist = load_decklist(int(row["deck_id"]))
         main = decklist[decklist["is_sideboard"] == 0]
@@ -171,24 +177,24 @@ if selected_rows:
         col1, col2 = st.columns(2)
         with col1:
             main_total = int(main["quantity"].sum())
-            st.markdown(f"**Mainboard ({main_total} cartas)**")
+            st.markdown(f"**{t('mainboard')} ({main_total} {t('cards')})**")
             st.dataframe(
                 main[["card_name", "quantity", "card_type"]].rename(columns={
-                    "card_name": "Carta", "quantity": "Q", "card_type": "Tipo",
+                    "card_name": t("card_name"), "quantity": "Q", "card_type": t("type"),
                 }),
                 use_container_width=True, hide_index=True, height=_height(len(main)),
             )
         with col2:
             side_total = int(side["quantity"].sum())
-            st.markdown(f"**Sideboard ({side_total} cartas)**")
+            st.markdown(f"**{t('sideboard')} ({side_total} {t('cards')})**")
             if side.empty:
-                st.info("Sin sideboard registrado.")
+                st.info(f"{'Sin sideboard registrado.' if st.session_state.get('lang','es')=='es' else 'No sideboard registered.'}")
             else:
                 st.dataframe(
                     side[["card_name", "quantity", "card_type"]].rename(columns={
-                        "card_name": "Carta", "quantity": "Q", "card_type": "Tipo",
+                        "card_name": t("card_name"), "quantity": "Q", "card_type": t("type"),
                     }),
                     use_container_width=True, hide_index=True, height=_height(len(side)),
                 )
 else:
-    st.info("Selecciona una fila del ranking para ver el mazo.")
+    st.info(f"{'Selecciona una fila del ranking para ver el mazo.' if st.session_state.get('lang','es')=='es' else 'Select a row from the ranking to view the deck.'}")

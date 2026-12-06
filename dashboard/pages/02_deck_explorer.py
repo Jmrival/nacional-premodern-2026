@@ -10,9 +10,11 @@ sys.path.insert(0, str(_ROOT))
 sys.path.insert(0, str(_DASH))
 
 from nacional_db import get_connection
+from i18n import set_lang, t
 
 st.set_page_config(page_title="Explorador de Mazos — Nacional 2026", layout="wide")
-st.header("Explorador de Mazos")
+set_lang()
+st.header(t("deck_explorer_title"))
 
 conn = get_connection()
 
@@ -43,37 +45,39 @@ def load_decklist(deck_id: int):
 
 
 decks = load_decks()
-archetypes = ["Todos"] + sorted(decks["archetype"].unique().tolist())
+all_label = t("all")
+archetypes = [all_label] + sorted(decks["archetype"].unique().tolist())
 
 col1, col2, col3 = st.columns([2, 2, 1])
 with col1:
-    search = st.text_input("Buscar jugador", placeholder="Nombre del jugador...")
+    search = st.text_input(t("search_player"), placeholder=t("player_name_ph"))
 with col2:
-    arch_filter = st.selectbox("Arquetipo", archetypes)
+    arch_filter = st.selectbox(t("archetype"), archetypes)
 with col3:
-    only_with_list = st.checkbox("Solo con lista", value=False)
+    only_with_list = st.checkbox(t("only_with_list"), value=False)
 
 filtered = decks.copy()
 if search:
     filtered = filtered[filtered["player_name"].str.contains(search, case=False, na=False)]
-if arch_filter != "Todos":
+if arch_filter != all_label:
     filtered = filtered[filtered["archetype"] == arch_filter]
 if only_with_list:
     filtered = filtered[filtered["tiene_lista"] == 1]
 
-st.caption(f"{len(filtered)} mazos encontrados")
+st.caption(f"{len(filtered)} {t('decks_found')}")
 
 display_filtered = filtered.copy()
 display_filtered["player_name"] = display_filtered["player_name"].str.title()
+list_col = t("has_list")
 event = st.dataframe(
     display_filtered[["position", "player_name", "archetype", "swiss_points", "tiene_lista"]].rename(columns={
-        "position": "Pos.", "player_name": "Jugador", "archetype": "Arquetipo",
-        "swiss_points": "Pts", "tiene_lista": "Lista",
+        "position": t("position"), "player_name": t("player"), "archetype": t("archetype"),
+        "swiss_points": t("points"), "tiene_lista": list_col,
     }),
     use_container_width=True,
     hide_index=True,
     column_config={
-        "Lista": st.column_config.CheckboxColumn("Lista", disabled=True),
+        list_col: st.column_config.CheckboxColumn(list_col, disabled=True),
     },
     on_select="rerun",
     selection_mode="single-row",
@@ -87,7 +91,7 @@ if selected_rows:
     st.subheader(f"{pos_label} — {str(row['player_name']).title()} · {row['archetype']}")
 
     if not row["tiene_lista"]:
-        st.info("No hay lista disponible para este jugador.")
+        st.info(t("no_list"))
     else:
         decklist = load_decklist(int(row["deck_id"]))
         main = decklist[decklist["is_sideboard"] == 0]
@@ -98,40 +102,39 @@ if selected_rows:
 
         col1, col2 = st.columns(2)
         with col1:
-            st.markdown(f"**Mainboard ({int(main['quantity'].sum())} cartas)**")
+            st.markdown(f"**{t('mainboard')} ({int(main['quantity'].sum())} {t('cards')})**")
             st.dataframe(
                 main[["card_name", "quantity", "card_type"]].rename(columns={
-                    "card_name": "Carta", "quantity": "Q", "card_type": "Tipo",
+                    "card_name": t("card_name"), "quantity": "Q", "card_type": t("type"),
                 }),
                 use_container_width=True, hide_index=True, height=_height(len(main)),
             )
         with col2:
-            st.markdown(f"**Sideboard ({int(side['quantity'].sum())} cartas)**")
+            st.markdown(f"**{t('sideboard')} ({int(side['quantity'].sum())} {t('cards')})**")
             if side.empty:
-                st.info("Sin sideboard.")
+                st.info(f"{'Sin sideboard.' if st.session_state.get('lang','es')=='es' else 'No sideboard.'}")
             else:
                 st.dataframe(
                     side[["card_name", "quantity", "card_type"]].rename(columns={
-                        "card_name": "Carta", "quantity": "Q", "card_type": "Tipo",
+                        "card_name": t("card_name"), "quantity": "Q", "card_type": t("type"),
                     }),
                     use_container_width=True, hide_index=True, height=_height(len(side)),
                 )
 
-        # Export as text
-        with st.expander("Ver como texto"):
+        with st.expander(t("export_text")):
             lines = []
             by_type: dict = {}
             for _, r in main.iterrows():
-                t = r["card_type"] or "Other"
-                by_type.setdefault(t, []).append(f"{int(r['quantity'])} {r['card_name']}")
-            for t, cards in sorted(by_type.items()):
-                lines.append(f"// {t}")
+                ct = r["card_type"] or "Other"
+                by_type.setdefault(ct, []).append(f"{int(r['quantity'])} {r['card_name']}")
+            for ct, cards in sorted(by_type.items()):
+                lines.append(f"// {ct}")
                 lines.extend(cards)
             if not side.empty:
                 lines.append("")
-                lines.append("// Sideboard")
+                lines.append(f"// {t('sideboard')}")
                 for _, r in side.iterrows():
                     lines.append(f"{int(r['quantity'])} {r['card_name']}")
             st.code("\n".join(lines), language="text")
 else:
-    st.info("Selecciona un mazo de la tabla para ver su lista completa.")
+    st.info(f"{'Selecciona un mazo de la tabla para ver su lista completa.' if st.session_state.get('lang','es')=='es' else 'Select a deck from the table to view its full list.'}")

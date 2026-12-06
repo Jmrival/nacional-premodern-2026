@@ -11,9 +11,11 @@ sys.path.insert(0, str(_ROOT))
 sys.path.insert(0, str(_DASH))
 
 from nacional_db import get_connection
+from i18n import set_lang, t
 
 st.set_page_config(page_title="Cartas — Nacional 2026", page_icon="🏆", layout="wide")
-st.header("Cartas")
+set_lang()
+st.header(t("cartas_title"))
 
 conn = get_connection()
 
@@ -43,27 +45,26 @@ def load_card_name_options():
     ).fetchall()]
 
 
-# Filters
-st.subheader("Filtros")
+st.subheader(t("filters"))
 fcol1, fcol2, fcol3 = st.columns([2, 2, 2])
 with fcol1:
     type_opts = load_type_options()
-    sel_types = st.multiselect("Tipo de carta", type_opts, default=type_opts)
+    sel_types = st.multiselect(t("card_type_filter"), type_opts, default=type_opts)
 with fcol2:
-    sel_archetypes = st.multiselect("Arquetipos", load_archetype_options(), default=[])
+    sel_archetypes = st.multiselect(t("archetypes"), load_archetype_options(), default=[])
 with fcol3:
-    sel_cards = st.multiselect("Carta específica", load_card_name_options(), default=[])
+    sel_cards = st.multiselect(t("specific_card"), load_card_name_options(), default=[])
 
 bcol1, bcol2, bcol3 = st.columns([1, 1, 2])
 with bcol1:
-    include_main = st.toggle("Mainboard", value=True)
+    include_main = st.toggle(t("mainboard"), value=True)
 with bcol2:
-    include_sb = st.toggle("Sideboard", value=False)
+    include_sb = st.toggle(t("sideboard"), value=False)
 with bcol3:
     max_pos = conn.execute("SELECT MAX(position) FROM decks").fetchone()[0] or 108
-    top_n = st.slider("Filtrar por posición — hasta la posición:", 1, max_pos, max_pos)
+    top_n = st.slider(t("pos_filter"), 1, max_pos, max_pos)
 
-exclude_basics = st.checkbox("Excluir tierras básicas", value=False)
+exclude_basics = st.checkbox(t("exclude_basics"), value=False)
 
 
 @st.cache_data(ttl=3600)
@@ -137,10 +138,10 @@ def load_card_search(query: str, incl_main: bool, incl_sb: bool, top_n: int):
 
 
 st.divider()
-st.subheader("Cartas más jugadas")
+st.subheader(t("top_cards_title"))
 
 if not include_main and not include_sb:
-    st.info("Activá al menos Mainboard o Sideboard.")
+    st.info(t("activate_toggle"))
     st.stop()
 
 top_cards = load_top_cards(
@@ -148,19 +149,18 @@ top_cards = load_top_cards(
     tuple(sorted(sel_cards)), include_main, include_sb, top_n, exclude_basics,
 )
 
+pct_col = t("pct_meta")
 if top_cards.empty:
-    st.info("Sin resultados con los filtros actuales.")
+    st.info(t("no_results"))
 else:
     st.dataframe(
         top_cards.rename(columns={
-            "card_name": "Carta", "card_type": "Tipo", "decks": "Mazos",
-            "total_copias": "Copias totales", "avg_por_mazo": "Copias prom.",
-            "mejor_pos": "Mejor pos.", "pct_meta": "% del torneo",
+            "card_name": t("card_name"), "card_type": t("type"), "decks": t("decks"),
+            "total_copias": t("total_copies"), "avg_por_mazo": t("avg_copies"),
+            "mejor_pos": t("best_pos"), "pct_meta": pct_col,
         }),
         column_config={
-            "% del torneo": st.column_config.ProgressColumn(
-                "% del torneo", min_value=0, max_value=100, format="%.1f%%"
-            ),
+            pct_col: st.column_config.ProgressColumn(pct_col, min_value=0, max_value=100, format="%.1f%%"),
         },
         use_container_width=True, hide_index=True,
     )
@@ -168,23 +168,24 @@ else:
     if "card_type" in top_cards.columns and top_cards["card_type"].notna().any():
         type_counts = top_cards.groupby("card_type")["decks"].sum().reset_index()
         fig = px.pie(type_counts, values="decks", names="card_type",
-                     title="Distribución por tipo de carta")
+                     title=t("type_distribution"))
         st.plotly_chart(fig, use_container_width=True)
 
 st.divider()
-st.subheader("Buscar carta")
-query = st.text_input("Nombre de carta (parcial)", placeholder="Lightning Bolt...")
+st.subheader(t("search_card"))
+query = st.text_input(f"{'Nombre de carta (parcial)' if st.session_state.get('lang','es')=='es' else 'Card name (partial)'}", placeholder=t("card_name_ph"))
 if query:
     results = load_card_search(query, include_main, include_sb, top_n)
     if results.empty:
-        st.info("Sin resultados.")
+        st.info(t("no_results"))
     else:
+        sb_col = t("sb_col")
         st.dataframe(
             results.rename(columns={
-                "card_name": "Carta", "card_type": "Tipo", "archetype": "Arquetipo",
-                "decks": "Mazos", "avg_qty": "Copias prom.",
-                "mejor_pos": "Mejor pos.", "sideboard": "SB",
+                "card_name": t("card_name"), "card_type": t("type"), "archetype": t("archetype"),
+                "decks": t("decks"), "avg_qty": t("avg_copies"),
+                "mejor_pos": t("best_pos"), "sideboard": sb_col,
             }),
-            column_config={"SB": st.column_config.CheckboxColumn("SB", disabled=True)},
+            column_config={sb_col: st.column_config.CheckboxColumn(sb_col, disabled=True)},
             use_container_width=True, hide_index=True,
         )

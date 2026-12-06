@@ -10,8 +10,10 @@ sys.path.insert(0, str(_ROOT))
 sys.path.insert(0, str(_DASH))
 
 from nacional_db import get_connection
+from i18n import set_lang, t
 
 st.set_page_config(page_title="Arquetipos — Nacional 2026", page_icon="🏆", layout="wide")
+set_lang()
 
 conn = get_connection()
 
@@ -102,14 +104,16 @@ def load_all_decks(archetype: str):
 
 
 archetypes = load_archetype_list()
+is_es = st.session_state.get("lang", "es") == "es"
+deck_word = "mazos" if is_es else "decks"
 
 col_sel, col_img = st.columns([3, 1])
 with col_sel:
-    st.header("Arquetipos")
+    st.header(t("archetypes_title"))
     selected = st.selectbox(
-        "Arquetipo",
+        t("archetype"),
         archetypes["archetype"].tolist(),
-        format_func=lambda a: f"{a}  ({archetypes.loc[archetypes['archetype']==a, 'cnt'].iloc[0]} mazos)",
+        format_func=lambda a: f"{a}  ({archetypes.loc[archetypes['archetype']==a, 'cnt'].iloc[0]} {deck_word})",
     )
 with col_img:
     if selected:
@@ -124,62 +128,59 @@ stats = load_archetype_stats(selected)
 mazos, mejor_pos, pos_prom, top8, top16 = stats
 
 col1, col2, col3, col4, col5 = st.columns(5)
-col1.metric("Mazos", mazos)
-col2.metric("Mejor posición", mejor_pos or "—")
-col3.metric("Pos. promedio", f"{pos_prom:.1f}" if pos_prom else "—")
-col4.metric("Top 8", top8)
-col5.metric("Top 16", top16)
+col1.metric(t("decks"), mazos)
+col2.metric(t("best_position"), mejor_pos or "—")
+col3.metric(t("avg_pos"), f"{pos_prom:.1f}" if pos_prom else "—")
+col4.metric(t("top8"), top8)
+col5.metric(t("top16"), top16)
 
 st.divider()
 
-# Card sections
 RENAME = {
-    "card_name": "Carta", "card_type": "Tipo", "decks": "Mazos",
-    "avg_qty": "Copias prom.", "pct": "% del arquetipo", "mejor_pos": "Mejor pos.",
+    "card_name": t("card_name"), "card_type": t("type"), "decks": t("decks"),
+    "avg_qty": t("avg_copies"), "pct": t("pct_archetype"), "mejor_pos": t("best_pos"),
 }
-COL_ORDER = ["Carta", "Tipo", "Mazos", "Copias prom.", "% del arquetipo", "Mejor pos."]
+pct_col = t("pct_archetype")
+COL_ORDER = [t("card_name"), t("type"), t("decks"), t("avg_copies"), pct_col, t("best_pos")]
 COL_CFG = {
-    "% del arquetipo": st.column_config.ProgressColumn(
-        "% del arquetipo", min_value=0, max_value=100, format="%.1f%%"
-    )
+    pct_col: st.column_config.ProgressColumn(pct_col, min_value=0, max_value=100, format="%.1f%%")
 }
 
 core, flex, sb, total_with_cards = load_card_sections(selected)
 
 if total_with_cards == 0:
-    st.info("No hay listas disponibles para este arquetipo.")
+    st.info(t("no_lists_arch"))
 else:
-    st.subheader(f"Cartas centrales — en más del 75% de los mazos")
+    st.subheader(t("core_cards"))
     if core is not None and not core.empty:
         st.dataframe(core.rename(columns=RENAME)[COL_ORDER],
                      column_config=COL_CFG, use_container_width=True, hide_index=True)
     else:
-        st.info("Ninguna carta supera el 75% de inclusión.")
+        st.info(t("no_core"))
 
-    st.subheader("Slots flex — entre el 25% y 75% de los mazos")
+    st.subheader(t("flex_slots"))
     if flex is not None and not flex.empty:
         st.dataframe(flex.rename(columns=RENAME)[COL_ORDER],
                      column_config=COL_CFG, use_container_width=True, hide_index=True)
     else:
-        st.info("No hay cartas en este rango.")
+        st.info(t("no_flex"))
 
-    st.subheader("Sideboard más común")
+    st.subheader(t("sb_common"))
     if sb is not None and not sb.empty:
         st.dataframe(sb.rename(columns=RENAME)[COL_ORDER],
                      column_config=COL_CFG, use_container_width=True, hide_index=True)
     else:
-        st.info("Sin datos de sideboard.")
+        st.info(t("no_sb"))
 
 st.divider()
 
-# All decks in archetype
 all_decks = load_all_decks(selected)
-st.subheader(f"Todos los mazos de {selected} ({len(all_decks)})")
+st.subheader(f"{t('all_decks_arch')} {selected} ({len(all_decks)})")
 all_decks["player_name"] = all_decks["player_name"].str.title()
 st.dataframe(
     all_decks.rename(columns={
-        "position": "Pos.", "player_name": "Jugador",
-        "swiss_points": "Pts", "pct_vpo": "%VPO", "pct_jg": "%JG",
+        "position": t("position"), "player_name": t("player"),
+        "swiss_points": t("points"), "pct_vpo": "%VPO", "pct_jg": "%JG",
     }),
     use_container_width=True, hide_index=True,
 )
