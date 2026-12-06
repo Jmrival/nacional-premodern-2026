@@ -106,6 +106,7 @@ top8 = pd.read_sql_query(
     conn,
 )
 if not top8.empty:
+    top8["Jugador"] = top8["Jugador"].str.title()
     st.dataframe(top8, use_container_width=True, hide_index=True)
 else:
     st.info("No hay datos de top 8 (posiciones no cargadas).")

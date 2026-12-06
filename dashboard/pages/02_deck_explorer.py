@@ -63,8 +63,10 @@ if only_with_list:
 
 st.caption(f"{len(filtered)} mazos encontrados")
 
+display_filtered = filtered.copy()
+display_filtered["player_name"] = display_filtered["player_name"].str.title()
 event = st.dataframe(
-    filtered[["position", "player_name", "archetype", "swiss_points", "tiene_lista"]].rename(columns={
+    display_filtered[["position", "player_name", "archetype", "swiss_points", "tiene_lista"]].rename(columns={
         "position": "Pos.", "player_name": "Jugador", "archetype": "Arquetipo",
         "swiss_points": "Pts", "tiene_lista": "Lista",
     }),
@@ -82,7 +84,7 @@ selected_rows = event.selection.rows if event and event.selection else []
 if selected_rows:
     row = filtered.iloc[selected_rows[0]]
     pos_label = f"#{int(row['position'])}" if pd.notna(row["position"]) else "Sin pos."
-    st.subheader(f"{pos_label} — {row['player_name']} · {row['archetype']}")
+    st.subheader(f"{pos_label} — {str(row['player_name']).title()} · {row['archetype']}")
 
     if not row["tiene_lista"]:
         st.info("No hay lista disponible para este jugador.")

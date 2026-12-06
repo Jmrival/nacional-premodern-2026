@@ -175,6 +175,7 @@ st.divider()
 # All decks in archetype
 all_decks = load_all_decks(selected)
 st.subheader(f"Todos los mazos de {selected} ({len(all_decks)})")
+all_decks["player_name"] = all_decks["player_name"].str.title()
 st.dataframe(
     all_decks.rename(columns={
         "position": "Pos.", "player_name": "Jugador",
